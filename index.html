@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Autopilot Builder</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="bg-orb orb-a"></div>
+    <div class="bg-orb orb-b"></div>
+    <div class="noise"></div>
+
+    <main class="shell">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark">A</div>
+          <div class="brand-text">
+            <div class="brand-title">Autopilot Builder</div>
+            <div class="brand-sub">Windows 11 · White Glove</div>
+          </div>
+        </div>
+        <div class="status">
+          <span class="dot"></span>
+          Prêt pour l'enrollement
+        </div>
+      </header>
+
+      <section class="hero">
+        <div class="hero-text">
+          <h1>Choisissez le profil de construction avant de lancer l'enrollement.</h1>
+          <p>
+            Sélectionnez un profil d'enrollement pour le technicien, puis lancez la
+            construction Autopilot en mode White Glove.
+          </p>
+          <div class="hero-actions">
+            <button class="ghost" type="button">Voir les prérequis</button>
+            <button class="ghost" type="button">Importer un profil</button>
+          </div>
+        </div>
+        <div class="hero-card">
+          <div class="hero-card-header">Résumé</div>
+          <div class="hero-card-body">
+            <div class="summary-row">
+              <span>Profil sélectionné</span>
+              <strong id="summary-profile">Aucun</strong>
+            </div>
+            <div class="summary-row">
+              <span>Mode de construction</span>
+              <strong>White Glove</strong>
+            </div>
+            <div class="summary-row">
+              <span>OS cible</span>
+              <strong>Windows 11</strong>
+            </div>
+            <div class="divider"></div>
+            <div class="summary-row">
+              <span>État</span>
+              <strong id="summary-status">En attente de sélection</strong>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="profiles">
+        <div class="section-title">Profils d'enrollement</div>
+        <div class="profiles-grid" id="profiles-grid"></div>
+      </section>
+
+      <section class="controls">
+        <div class="toggle-card">
+          <div>
+            <div class="toggle-title">White Glove (Pré-provisionnement)</div>
+            <p class="toggle-sub">Prépare la machine avant la remise à l'utilisateur final.</p>
+          </div>
+          <label class="switch">
+            <input type="checkbox" checked disabled />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="action-card">
+          <div>
+            <div class="action-title">Lancer la construction Autopilot</div>
+            <p class="action-sub">Le technicien doit confirmer le profil choisi.</p>
+          </div>
+          <button id="start-btn" class="primary" type="button" disabled>
+            Démarrer l'enrollement
+          </button>
+        </div>
+      </section>
+
+      <section class="log">
+        <div class="section-title">Journal de préparation</div>
+        <div class="log-panel" id="log-panel">
+          <div class="log-line">Sélectionnez un profil pour afficher les étapes.</div>
+        </div>
+      </section>
+    </main>
+
+    <script src="app.js"></script>
+  </body>
+</html>
