@@ -13,8 +13,17 @@ export async function POST(request: Request) {
   let safeBody: Record<string, unknown> = {};
 
   try {
-    const body = await request.json();
-    safeBody = typeof body === "object" && body ? (body as Record<string, unknown>) : {};
+    const raw = await request.text();
+    if (!raw) {
+      return NextResponse.json({ error: "Requête vide." }, { status: 400 });
+    }
+    let body: Record<string, unknown>;
+    try {
+      body = JSON.parse(raw) as Record<string, unknown>;
+    } catch {
+      return NextResponse.json({ error: "JSON invalide." }, { status: 400 });
+    }
+    safeBody = typeof body === "object" && body ? body : {};
     const deviceId = String(body.deviceId ?? "").trim();
     const groupTag = String(body.groupTag ?? "").trim();
     const profileId = String(body.profileId ?? "").trim();

@@ -1,4 +1,7 @@
 import { acquireAccessToken } from "./msal";
+import { getSession } from "./session";
+import { clearAccessToken } from "./access-token";
+import { clearTokenCache } from "./token-cache";
 
 const GRAPH_BASE = "https://graph.microsoft.com";
 
@@ -19,6 +22,12 @@ async function graphFetch(path: string, options: RequestInit = {}) {
 
   if (!res.ok) {
     const text = await res.text();
+    if (res.status === 401) {
+      const session = await getSession();
+      await clearAccessToken(session.sessionId ?? "");
+      await clearTokenCache(session.sessionId ?? "");
+      throw new Error("Session expirée. Reconnectez-vous.");
+    }
     throw new Error(`Graph error ${res.status}: ${text}`);
   }
 
@@ -26,7 +35,12 @@ async function graphFetch(path: string, options: RequestInit = {}) {
     return null;
   }
 
-  return res.json();
+  const text = await res.text();
+  if (!text.trim()) {
+    return null;
+  }
+
+  return JSON.parse(text);
 }
 
 export async function listAutopilotProfiles() {

@@ -25,10 +25,30 @@ export default async function HomePage() {
     );
   }
 
-  const [profiles, devices] = await Promise.all([
-    listAutopilotProfiles(),
-    listAutopilotDevices()
-  ]);
+  let profiles = [];
+  let devices = [];
+  try {
+    [profiles, devices] = await Promise.all([
+      listAutopilotProfiles(),
+      listAutopilotDevices()
+    ]);
+  } catch (error) {
+    const message = (error as Error).message ?? "";
+    if (message.includes("Session expirée")) {
+      return (
+        <main className="shell">
+          <div className="auth-card">
+            <h1>Session expirée</h1>
+            <p>Reconnectez-vous pour relancer la session Graph.</p>
+            <a href="/auth/login">
+              <button className="primary" type="button">Se reconnecter</button>
+            </a>
+          </div>
+        </main>
+      );
+    }
+    throw error;
+  }
 
   const profileGroupTagMap = getProfileGroupTagMap();
   const userUpn = session.account?.username ?? "";

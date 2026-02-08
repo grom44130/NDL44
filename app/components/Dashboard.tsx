@@ -47,11 +47,13 @@ export default function Dashboard({
   const [log, setLog] = useState<string[]>(["Sélectionnez un profil et un device."]);
   const [status, setStatus] = useState("En attente de sélection");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [batchMode, setBatchMode] = useState(false);
   const [deviceSearch, setDeviceSearch] = useState("");
   const [profileSearch, setProfileSearch] = useState("");
   const [customTags, setCustomTags] = useState<string[]>([]);
   const [newGroupTag, setNewGroupTag] = useState("");
   const [deviceTagFilter, setDeviceTagFilter] = useState("");
+  const [selectedDeviceIds, setSelectedDeviceIds] = useState<string[]>([]);
 
   const selectedProfile = useMemo(
     () => profiles.find((profile) => profile.id === selectedProfileId) ?? null,
@@ -62,6 +64,20 @@ export default function Dashboard({
     () => devices.find((device) => device.id === selectedDeviceId) ?? null,
     [devices, selectedDeviceId]
   );
+  const selectedDevices = useMemo(() => {
+    const ids = batchMode
+      ? selectedDeviceIds
+      : selectedDeviceId
+        ? [selectedDeviceId]
+        : [];
+    if (ids.length === 0) return [];
+    return devices.filter((device) => ids.includes(device.id));
+  }, [devices, selectedDeviceIds, selectedDeviceId, batchMode]);
+
+  const primaryDevice = useMemo(() => {
+    if (!batchMode) return selectedDevice;
+    return selectedDevices[0] ?? null;
+  }, [batchMode, selectedDevice, selectedDevices]);
 
   function normalizeValue(value?: string) {
     return (value ?? "").toLowerCase();
@@ -166,30 +182,65 @@ export default function Dashboard({
   }, [profiles, devices, groupTag]);
 
   const preChecks = useMemo(() => {
+    const selectedCount = selectedDevices.length;
+    const missingSerialCount = selectedDevices.filter((device) => !device.serialNumber).length;
+    const alreadyTaggedCount = groupTag
+      ? selectedDevices.filter(
+          (device) => normalizeValue(device.groupTag) === normalizeValue(groupTag)
+        ).length
+      : 0;
+
     return [
       {
-        label: "Profil sélectionné",
-        ok: Boolean(selectedProfile)
+        label: "Droits d'écriture",
+        ok: canWrite,
+        detail: canWrite ? "Autorisé" : "Lecture seule",
+        tip: "Le compte doit avoir les droits d'écriture Intune pour modifier le GroupTag."
       },
       {
-        label: "Device sélectionné",
-        ok: Boolean(selectedDevice)
+        label: "Profil sélectionné",
+        ok: Boolean(selectedProfile),
+        detail: selectedProfile?.displayName ?? "Aucun profil",
+        tip: "Un profil Autopilot doit être choisi pour définir l'expérience OOBE."
+      },
+      {
+        label: "Devices sélectionnés",
+        ok: selectedCount > 0,
+        detail: batchMode ? `${selectedCount} device(s)` : primaryDevice?.serialNumber ?? "Aucun device",
+        tip: "Sélectionnez la machine cible dans la liste Autopilot."
       },
       {
         label: "GroupTag défini",
-        ok: Boolean(groupTag)
+        ok: Boolean(groupTag),
+        detail: groupTag || "Aucun GroupTag",
+        tip: "Le GroupTag alimente les groupes dynamiques et l'assignation de profil."
       },
       {
         label: "White Glove autorisé",
-        ok: Boolean(selectedProfile?.preprovisioningAllowed)
+        ok: Boolean(selectedProfile?.preprovisioningAllowed),
+        detail: selectedProfile
+          ? selectedProfile.preprovisioningAllowed
+            ? "Autorisé"
+            : "Non autorisé"
+          : "Profil manquant",
+        tip: "Le profil doit autoriser le pré-provisionnement (White Glove)."
       },
       {
-        label: "Numéro de série présent",
-        ok: Boolean(selectedDevice?.serialNumber),
-        warn: true
+        label: "Numéros de série",
+        ok: missingSerialCount === 0,
+        warn: missingSerialCount > 0,
+        detail: missingSerialCount ? `${missingSerialCount} manquant(s)` : "Tous présents",
+        tip: "Recommandé pour identifier la machine de façon fiable."
+      },
+      {
+        label: "GroupTag déjà appliqué",
+        ok: alreadyTaggedCount === 0,
+        warn: alreadyTaggedCount > 0,
+        detail: alreadyTaggedCount ? `${alreadyTaggedCount} déjà taggé(s)` : "Aucun doublon",
+        tip: "Les devices déjà taggés ne nécessitent pas de modification."
       }
     ];
-  }, [selectedProfile, selectedDevice, groupTag]);
+  }, [selectedProfile, primaryDevice, selectedDevices, groupTag, canWrite, batchMode]);
 
   const groupTagOptions = useMemo(() => {
     const fromDevices = devices.map((device) => device.groupTag).filter(Boolean) as string[];
@@ -258,6 +309,7 @@ export default function Dashboard({
 
   function handleSelectDevice(device: Device) {
     setSelectedDeviceId(device.id);
+    setSelectedDeviceIds([device.id]);
     setStatus("Device sélectionné");
     setLog((prev) => [
       `Device sélectionné: ${device.serialNumber ?? device.id}`,
@@ -265,8 +317,42 @@ export default function Dashboard({
     ]);
   }
 
+  function handleToggleDevice(device: Device) {
+    setSelectedDeviceIds((prev) => {
+      const exists = prev.includes(device.id);
+      const next = exists ? prev.filter((id) => id !== device.id) : [...prev, device.id];
+      setLog((logPrev) => [
+        `${exists ? "Device retiré" : "Device ajouté"}: ${device.serialNumber ?? device.id}`,
+        ...logPrev
+      ]);
+      return next;
+    });
+    setStatus("Devices sélectionnés");
+  }
+
+  function handleDeviceClick(device: Device) {
+    if (batchMode) {
+      handleToggleDevice(device);
+      return;
+    }
+    handleSelectDevice(device);
+  }
+
+  function handleBatchToggle(enabled: boolean) {
+    setBatchMode(enabled);
+    if (enabled) {
+      setSelectedDeviceIds((prev) => {
+        if (prev.length > 0) return prev;
+        return selectedDeviceId ? [selectedDeviceId] : [];
+      });
+      setStatus("Mode batch activé");
+    } else if (!selectedDeviceId && selectedDeviceIds[0]) {
+      setSelectedDeviceId(selectedDeviceIds[0]);
+    }
+  }
+
   async function handleAssign() {
-    if (!selectedProfile || !selectedDevice || !groupTag) return;
+    if (!selectedProfile || selectedDevices.length === 0 || !groupTag) return;
     if (!selectedProfile.preprovisioningAllowed) {
       setStatus("White Glove non autorisé pour ce profil");
       setLog((prev) => [
@@ -279,26 +365,68 @@ export default function Dashboard({
     setStatus("Mise à jour en cours");
 
     try {
-      const res = await fetch("/api/assign", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          deviceId: selectedDevice.id,
-          groupTag,
-          profileId: selectedProfile.id,
-          profileName: selectedProfile.displayName,
-          deviceSerial: selectedDevice.serialNumber ?? ""
-        })
-      });
+      const normalizedGroupTag = normalizeValue(groupTag);
+      const targets = selectedDevices.filter(
+        (device) => normalizeValue(device.groupTag) !== normalizedGroupTag
+      );
+      const skipped = selectedDevices.length - targets.length;
 
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error ?? "Erreur Graph");
+      if (targets.length === 0) {
+        setStatus("Aucun changement à appliquer");
+        setLog((prev) => [
+          "Aucune action: GroupTag déjà appliqué sur la sélection.",
+          ...prev
+        ]);
+        return;
       }
 
-      setStatus("GroupTag appliqué");
+      let successCount = 0;
+      const errors: string[] = [];
+
+      for (const device of targets) {
+        try {
+          const res = await fetch("/api/assign", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              deviceId: device.id,
+              groupTag,
+              profileId: selectedProfile.id,
+              profileName: selectedProfile.displayName,
+              deviceSerial: device.serialNumber ?? ""
+            })
+          });
+
+          if (!res.ok) {
+            const text = await res.text();
+            if (!text) {
+              throw new Error("Erreur Graph (réponse vide)");
+            }
+            try {
+              const data = JSON.parse(text) as { error?: string };
+              throw new Error(data.error ?? "Erreur Graph");
+            } catch {
+              throw new Error(text);
+            }
+          }
+
+          successCount += 1;
+        } catch (error) {
+          errors.push(`${device.serialNumber ?? device.id}: ${(error as Error).message}`);
+        }
+      }
+
+      const totalTargets = targets.length;
+      setStatus(
+        batchMode
+          ? `Batch terminé: ${successCount}/${totalTargets} appliqué(s)`
+          : "GroupTag appliqué"
+      );
       setLog((prev) => [
-        `GroupTag appliqué: ${groupTag} sur ${selectedDevice.serialNumber ?? selectedDevice.id}`,
+        batchMode
+          ? `Batch: ${successCount}/${totalTargets} appliqué(s) (ignorés: ${skipped})`
+          : `GroupTag appliqué: ${groupTag} sur ${selectedDevices[0]?.serialNumber ?? selectedDevices[0]?.id}`,
+        ...errors.map((message) => `Erreur: ${message}`),
         ...prev
       ]);
     } catch (error) {
@@ -311,11 +439,15 @@ export default function Dashboard({
 
   const canAssign = Boolean(
     selectedProfile &&
-      selectedDevice &&
+      selectedDevices.length > 0 &&
       groupTag &&
       selectedProfile.preprovisioningAllowed &&
       !isSubmitting
   );
+
+  const selectedDeviceLabel = batchMode
+    ? `${selectedDevices.length} device(s)`
+    : selectedDevice?.serialNumber ?? "Aucun";
 
   return (
     <main className="shell">
@@ -367,7 +499,7 @@ export default function Dashboard({
             </div>
             <div className="summary-row">
               <span>Device sélectionné</span>
-              <strong>{selectedDevice?.serialNumber ?? "Aucun"}</strong>
+              <strong>{selectedDeviceLabel}</strong>
             </div>
             <div className="summary-row">
               <span>Mode</span>
@@ -460,6 +592,19 @@ export default function Dashboard({
 
       <section className="devices">
         <div className="section-title">Devices Autopilot (Top 50)</div>
+        <div className="batch-row">
+          <label className="batch-toggle">
+            <input
+              type="checkbox"
+              checked={batchMode}
+              onChange={(event) => handleBatchToggle(event.target.checked)}
+            />
+            <span>Mode batch</span>
+          </label>
+          <span className="batch-hint">
+            Appliquez un GroupTag sur plusieurs devices en une seule action.
+          </span>
+        </div>
         <div className="input-row">
           <label htmlFor="deviceSearch"><strong>Recherche avancée</strong></label>
           <div className="input-grid">
@@ -486,9 +631,26 @@ export default function Dashboard({
           {filteredDevices.map((device) => (
             <article
               key={device.id}
-              className={`device-card ${selectedDeviceId === device.id ? "active" : ""}`}
-              onClick={() => handleSelectDevice(device)}
+              className={`device-card ${
+                batchMode
+                  ? selectedDeviceIds.includes(device.id)
+                    ? "active"
+                    : ""
+                  : selectedDeviceId === device.id
+                    ? "active"
+                    : ""
+              }`}
+              onClick={() => handleDeviceClick(device)}
             >
+              {batchMode && (
+                <input
+                  className="device-check"
+                  type="checkbox"
+                  checked={selectedDeviceIds.includes(device.id)}
+                  onChange={() => handleToggleDevice(device)}
+                  onClick={(event) => event.stopPropagation()}
+                />
+              )}
               <div className="device-title">{device.serialNumber ?? device.id}</div>
               <div className="device-meta">Modèle: {device.model ?? "-"}</div>
               <div className="device-meta">Fabricant: {device.manufacturer ?? "-"}</div>
@@ -504,36 +666,42 @@ export default function Dashboard({
         <div className="detail-card">
           <div className="detail-row">
             <span>Numéro de série</span>
-            <strong>{selectedDevice?.serialNumber ?? "-"}</strong>
+            <strong>{primaryDevice?.serialNumber ?? "-"}</strong>
           </div>
           <div className="detail-row">
             <span>Modèle</span>
-            <strong>{selectedDevice?.model ?? "-"}</strong>
+            <strong>{primaryDevice?.model ?? "-"}</strong>
           </div>
           <div className="detail-row">
             <span>Fabricant</span>
-            <strong>{selectedDevice?.manufacturer ?? "-"}</strong>
+            <strong>{primaryDevice?.manufacturer ?? "-"}</strong>
           </div>
           <div className="detail-row">
             <span>GroupTag</span>
-            <strong>{selectedDevice?.groupTag ?? "-"}</strong>
+            <strong>{primaryDevice?.groupTag ?? "-"}</strong>
           </div>
           <div className="detail-row">
             <span>État Autopilot</span>
-            <strong>{selectedDevice?.enrollmentState ?? "-"}</strong>
+            <strong>{primaryDevice?.enrollmentState ?? "-"}</strong>
           </div>
           <div className="detail-row">
             <span>Dernier contact</span>
-            <strong>{selectedDevice?.lastContactedDateTime?.slice(0, 19) ?? "-"}</strong>
+            <strong>{primaryDevice?.lastContactedDateTime?.slice(0, 19) ?? "-"}</strong>
           </div>
           <div className="detail-row">
             <span>Statut d'assignation</span>
-            <strong>{selectedDevice?.deploymentProfileAssignmentStatus ?? "-"}</strong>
+            <strong>{primaryDevice?.deploymentProfileAssignmentStatus ?? "-"}</strong>
           </div>
           <div className="detail-row">
             <span>Commande</span>
-            <strong>{selectedDevice?.purchaseOrderIdentifier ?? "-"}</strong>
+            <strong>{primaryDevice?.purchaseOrderIdentifier ?? "-"}</strong>
           </div>
+          {batchMode && (
+            <div className="detail-row">
+              <span>Sélection batch</span>
+              <strong>{selectedDevices.length} device(s)</strong>
+            </div>
+          )}
         </div>
       </section>
 
@@ -545,7 +713,13 @@ export default function Dashboard({
             <div className="checklist">
               {preChecks.map((check) => (
                 <div className="check-item" key={check.label}>
-                  <span>{check.label}</span>
+                  <div className="check-text">
+                    <span className="check-label">
+                      {check.label}
+                      <span className="info-dot" title={check.tip}>i</span>
+                    </span>
+                    {check.detail && <span className="check-detail">{check.detail}</span>}
+                  </div>
                   <span className={`check-status ${check.ok ? "ok" : check.warn ? "warn" : "fail"}`}>
                     {check.ok ? "OK" : check.warn ? "À vérifier" : "Bloquant"}
                   </span>
@@ -617,6 +791,9 @@ export default function Dashboard({
             )}
             {!selectedProfile?.preprovisioningAllowed && selectedProfile && (
               <p className="action-sub">Ce profil n'autorise pas le pré-provisionnement.</p>
+            )}
+            {batchMode && selectedDevices.length > 0 && (
+              <p className="action-sub">Batch actif : {selectedDevices.length} device(s) ciblé(s).</p>
             )}
           </div>
           <button className="primary" type="button" disabled={!canAssign || !canWrite} onClick={handleAssign}>
