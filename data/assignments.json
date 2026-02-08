@@ -1,0 +1,14 @@
+[
+  {
+    "id": "68363cf4-12c1-4093-bc68-7096472608d1",
+    "timestamp": "2026-02-08T16:15:23.003Z",
+    "user": "adm@m365consult.fr",
+    "profileId": "8e6146e7-03c2-4547-aa4f-8d5fc8ecd95f",
+    "profileName": "AUTOPILOT USER DRIVEN",
+    "deviceId": "69a4030d-e6ad-4067-ab93-ef4033d285a4",
+    "deviceSerial": "PVE1010001",
+    "groupTag": "TOTO",
+    "status": "error",
+    "error": "Unexpected end of JSON input"
+  }
+]
