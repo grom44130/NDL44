@@ -1,1 +1,6 @@
 .DS_Store
+
+# Auth caches / secrets
+data/msal-cache/
+data/**/msal-cache/
+*.json
