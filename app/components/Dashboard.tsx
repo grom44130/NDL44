@@ -24,6 +24,27 @@ interface Device {
   purchaseOrderIdentifier?: string;
 }
 
+interface AssignmentEntry {
+  id: string;
+  timestamp: string;
+  profileId: string;
+  profileName: string;
+  deviceId: string;
+  deviceSerial?: string;
+  groupTag: string;
+  status: "success" | "error";
+  error?: string;
+}
+
+type PreCheckKey =
+  | "write"
+  | "profile"
+  | "devices"
+  | "tag"
+  | "whiteglove"
+  | "serial"
+  | "duplicate";
+
 interface DashboardProps {
   userLabel: string;
   permissionLabel: string;
@@ -31,6 +52,7 @@ interface DashboardProps {
   profiles: Profile[];
   devices: Device[];
   profileGroupTagMap: Record<string, string>;
+  history: AssignmentEntry[];
 }
 
 export default function Dashboard({
@@ -39,7 +61,8 @@ export default function Dashboard({
   canWrite,
   profiles,
   devices,
-  profileGroupTagMap
+  profileGroupTagMap,
+  history
 }: DashboardProps) {
   const [selectedProfileId, setSelectedProfileId] = useState<string | null>(null);
   const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null);
@@ -83,12 +106,84 @@ export default function Dashboard({
     return (value ?? "").toLowerCase();
   }
 
+  function formatTimestamp(value?: string) {
+    if (!value) return "-";
+    const parsed = new Date(value);
+    if (Number.isNaN(parsed.getTime())) return value;
+    return parsed.toLocaleString("fr-FR");
+  }
+
   function tokenize(query: string) {
     return query
       .split(/\s+/)
       .map((token) => token.trim())
       .filter(Boolean);
   }
+
+  function renderCheckIcon(key: PreCheckKey) {
+    switch (key) {
+      case "write":
+        return (
+          <svg viewBox="0 0 24 24" fill="none">
+            <path d="M5 11l7-7 7 7v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"/>
+            <path d="M9 20v-6h6v6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
+          </svg>
+        );
+      case "profile":
+        return (
+          <svg viewBox="0 0 24 24" fill="none">
+            <circle cx="12" cy="9" r="3.5" stroke="currentColor" strokeWidth="1.6"/>
+            <path d="M4.5 20c1.8-3.2 5-5 7.5-5s5.7 1.8 7.5 5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
+          </svg>
+        );
+      case "devices":
+        return (
+          <svg viewBox="0 0 24 24" fill="none">
+            <rect x="3.5" y="5" width="11" height="8" rx="2" stroke="currentColor" strokeWidth="1.6"/>
+            <rect x="9.5" y="11" width="11" height="8" rx="2" stroke="currentColor" strokeWidth="1.6"/>
+          </svg>
+        );
+      case "tag":
+        return (
+          <svg viewBox="0 0 24 24" fill="none">
+            <path d="M4 12l8 8 8-8-8-8H8L4 8v4Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"/>
+            <circle cx="8" cy="8" r="1.2" fill="currentColor"/>
+          </svg>
+        );
+      case "whiteglove":
+        return (
+          <svg viewBox="0 0 24 24" fill="none">
+            <path d="M12 3l7 4v5c0 4.4-2.9 7.8-7 9-4.1-1.2-7-4.6-7-9V7l7-4Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"/>
+            <path d="M9 12h6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
+          </svg>
+        );
+      case "serial":
+        return (
+          <svg viewBox="0 0 24 24" fill="none">
+            <path d="M6 7h12M4 12h16M6 17h12" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
+          </svg>
+        );
+      case "duplicate":
+        return (
+          <svg viewBox="0 0 24 24" fill="none">
+            <rect x="4" y="5" width="14" height="10" rx="2" stroke="currentColor" strokeWidth="1.6"/>
+            <rect x="6" y="9" width="14" height="10" rx="2" stroke="currentColor" strokeWidth="1.6"/>
+          </svg>
+        );
+      default:
+        return null;
+    }
+  }
+
+  const lastAssignment = useMemo(() => {
+    if (!primaryDevice) return null;
+    const serial = primaryDevice.serialNumber ?? "";
+    return (
+      history.find(
+        (entry) => entry.deviceId === primaryDevice.id || (serial && entry.deviceSerial === serial)
+      ) ?? null
+    );
+  }, [history, primaryDevice]);
 
   const filteredDevices = useMemo(() => {
     const query = deviceSearch.trim().toLowerCase();
@@ -192,30 +287,35 @@ export default function Dashboard({
 
     return [
       {
+        key: "write",
         label: "Droits d'écriture",
         ok: canWrite,
         detail: canWrite ? "Autorisé" : "Lecture seule",
         tip: "Le compte doit avoir les droits d'écriture Intune pour modifier le GroupTag."
       },
       {
+        key: "profile",
         label: "Profil sélectionné",
         ok: Boolean(selectedProfile),
         detail: selectedProfile?.displayName ?? "Aucun profil",
         tip: "Un profil Autopilot doit être choisi pour définir l'expérience OOBE."
       },
       {
+        key: "devices",
         label: "Devices sélectionnés",
         ok: selectedCount > 0,
         detail: batchMode ? `${selectedCount} device(s)` : primaryDevice?.serialNumber ?? "Aucun device",
         tip: "Sélectionnez la machine cible dans la liste Autopilot."
       },
       {
+        key: "tag",
         label: "GroupTag défini",
         ok: Boolean(groupTag),
         detail: groupTag || "Aucun GroupTag",
         tip: "Le GroupTag alimente les groupes dynamiques et l'assignation de profil."
       },
       {
+        key: "whiteglove",
         label: "White Glove autorisé",
         ok: Boolean(selectedProfile?.preprovisioningAllowed),
         detail: selectedProfile
@@ -226,6 +326,7 @@ export default function Dashboard({
         tip: "Le profil doit autoriser le pré-provisionnement (White Glove)."
       },
       {
+        key: "serial",
         label: "Numéros de série",
         ok: missingSerialCount === 0,
         warn: missingSerialCount > 0,
@@ -233,6 +334,7 @@ export default function Dashboard({
         tip: "Recommandé pour identifier la machine de façon fiable."
       },
       {
+        key: "duplicate",
         label: "GroupTag déjà appliqué",
         ok: alreadyTaggedCount === 0,
         warn: alreadyTaggedCount > 0,
@@ -453,10 +555,16 @@ export default function Dashboard({
     <main className="shell">
       <header className="topbar">
         <div className="brand">
-          <div className="brand-mark">A</div>
+          <div className="brand-mark">
+            <img
+              className="brand-logo"
+              src="/brand/aurelia-badge.svg"
+              alt="Aurelia Badge"
+            />
+          </div>
           <div className="brand-text">
-            <div className="brand-title">Autopilot Builder</div>
-            <div className="brand-sub">Windows 11 · White Glove</div>
+            <div className="brand-title">Assign Profil</div>
+            <div className="brand-sub">Autopilot · White Glove</div>
           </div>
         </div>
         <div className="hero-actions">
@@ -518,22 +626,54 @@ export default function Dashboard({
         <div className="section-title">Tableau de bord</div>
         <div className="dashboard-grid">
           <div className="metric-card">
-            <div className="metric-title">Profils Autopilot</div>
+            <div className="metric-head">
+              <span className="metric-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <circle cx="12" cy="9" r="3.5" stroke="currentColor" strokeWidth="1.6"/>
+                  <path d="M4.5 20c1.8-3.2 5-5 7.5-5s5.7 1.8 7.5 5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
+                </svg>
+              </span>
+              <div className="metric-title">Profils Autopilot</div>
+            </div>
             <div className="metric-value">{metrics.totalProfiles}</div>
             <div className="metric-sub">White Glove: {metrics.whiteGloveProfiles}</div>
           </div>
           <div className="metric-card">
-            <div className="metric-title">Devices chargés</div>
+            <div className="metric-head">
+              <span className="metric-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <rect x="4" y="6" width="16" height="11" rx="2" stroke="currentColor" strokeWidth="1.6"/>
+                  <path d="M8 10h8M8 14h5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
+                </svg>
+              </span>
+              <div className="metric-title">Devices chargés</div>
+            </div>
             <div className="metric-value">{metrics.totalDevices}</div>
             <div className="metric-sub">Sans GroupTag: {metrics.devicesWithoutTag}</div>
           </div>
           <div className="metric-card">
-            <div className="metric-title">GroupTags définis</div>
+            <div className="metric-head">
+              <span className="metric-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <path d="M4 12l8 8 8-8-8-8H8L4 8v4Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"/>
+                  <circle cx="8" cy="8" r="1.2" fill="currentColor"/>
+                </svg>
+              </span>
+              <div className="metric-title">GroupTags définis</div>
+            </div>
             <div className="metric-value">{metrics.devicesWithTag}</div>
             <div className="metric-sub">Avec tag sélectionné: {metrics.matchingTag}</div>
           </div>
           <div className="metric-card">
-            <div className="metric-title">Qualité inventaire</div>
+            <div className="metric-head">
+              <span className="metric-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <circle cx="12" cy="12" r="8" stroke="currentColor" strokeWidth="1.6"/>
+                  <path d="M12 8v4l3 2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
+                </svg>
+              </span>
+              <div className="metric-title">Qualité inventaire</div>
+            </div>
             <div className="metric-value">{metrics.missingSerial}</div>
             <div className="metric-sub">Sans numéro de série</div>
           </div>
@@ -575,7 +715,16 @@ export default function Dashboard({
               className={`profile-card ${selectedProfileId === profile.id ? "active" : ""}`}
               onClick={() => handleSelectProfile(profile)}
             >
-              <div className="profile-title">{profile.displayName}</div>
+              <div className="profile-title">
+                <span className="profile-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none">
+                    <rect x="4" y="6" width="16" height="11" rx="2" stroke="currentColor" strokeWidth="1.6"/>
+                    <path d="M8 10h8M8 14h5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
+                    <rect x="9" y="18" width="6" height="1.6" rx="0.8" fill="currentColor"/>
+                  </svg>
+                </span>
+                {profile.displayName}
+              </div>
               <div className="profile-meta">{profile.description ?? "Aucune description"}</div>
               <div className="profile-meta">
                 White Glove: {profile.preprovisioningAllowed ? "Autorisé" : "Non autorisé"}
@@ -651,7 +800,15 @@ export default function Dashboard({
                   onClick={(event) => event.stopPropagation()}
                 />
               )}
-              <div className="device-title">{device.serialNumber ?? device.id}</div>
+              <div className="device-title">
+                <span className="device-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none">
+                    <rect x="4" y="6" width="16" height="10" rx="2" stroke="currentColor" strokeWidth="1.6"/>
+                    <path d="M3 17h18" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
+                  </svg>
+                </span>
+                {device.serialNumber ?? device.id}
+              </div>
               <div className="device-meta">Modèle: {device.model ?? "-"}</div>
               <div className="device-meta">Fabricant: {device.manufacturer ?? "-"}</div>
               <div className="device-meta">GroupTag actuel: {device.groupTag ?? "-"}</div>
@@ -665,40 +822,136 @@ export default function Dashboard({
         <div className="section-title">Fiche poste</div>
         <div className="detail-card">
           <div className="detail-row">
-            <span>Numéro de série</span>
+            <span className="detail-label">
+              <span className="detail-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <path d="M7 7h10M5 12h14M7 17h10" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
+                </svg>
+              </span>
+              Numéro de série
+            </span>
             <strong>{primaryDevice?.serialNumber ?? "-"}</strong>
           </div>
           <div className="detail-row">
-            <span>Modèle</span>
+            <span className="detail-label">
+              <span className="detail-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <rect x="4" y="6" width="16" height="12" rx="2" stroke="currentColor" strokeWidth="1.6"/>
+                  <path d="M8 10h8M8 14h5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
+                </svg>
+              </span>
+              Modèle
+            </span>
             <strong>{primaryDevice?.model ?? "-"}</strong>
           </div>
           <div className="detail-row">
-            <span>Fabricant</span>
+            <span className="detail-label">
+              <span className="detail-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <path d="M4 20h16M6 20V10l6-4 6 4v10" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/>
+                  <path d="M9 20v-5h6v5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
+                </svg>
+              </span>
+              Fabricant
+            </span>
             <strong>{primaryDevice?.manufacturer ?? "-"}</strong>
           </div>
           <div className="detail-row">
-            <span>GroupTag</span>
+            <span className="detail-label">
+              <span className="detail-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <rect x="4" y="4" width="16" height="16" rx="3" stroke="currentColor" strokeWidth="1.6"/>
+                  <path d="M9 9h6v6H9z" stroke="currentColor" strokeWidth="1.6"/>
+                </svg>
+              </span>
+              Type de device
+            </span>
+            <strong>{selectedProfile?.deviceType ?? "-"}</strong>
+          </div>
+          <div className="detail-row">
+            <span className="detail-label">
+              <span className="detail-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <path d="M4 12l8 8 8-8-8-8H8L4 8v4Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"/>
+                  <circle cx="8" cy="8" r="1.2" fill="currentColor"/>
+                </svg>
+              </span>
+              GroupTag
+            </span>
             <strong>{primaryDevice?.groupTag ?? "-"}</strong>
           </div>
           <div className="detail-row">
-            <span>État Autopilot</span>
+            <span className="detail-label">
+              <span className="detail-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <path d="M12 3l7 4v5c0 4.4-2.9 7.8-7 9-4.1-1.2-7-4.6-7-9V7l7-4Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"/>
+                  <path d="M9 12h6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
+                </svg>
+              </span>
+              État Autopilot
+            </span>
             <strong>{primaryDevice?.enrollmentState ?? "-"}</strong>
           </div>
           <div className="detail-row">
-            <span>Dernier contact</span>
+            <span className="detail-label">
+              <span className="detail-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <circle cx="12" cy="12" r="8" stroke="currentColor" strokeWidth="1.6"/>
+                  <path d="M12 8v4l3 2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
+                </svg>
+              </span>
+              Dernier contact
+            </span>
             <strong>{primaryDevice?.lastContactedDateTime?.slice(0, 19) ?? "-"}</strong>
           </div>
           <div className="detail-row">
-            <span>Statut d'assignation</span>
+            <span className="detail-label">
+              <span className="detail-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <path d="M4 12a8 8 0 0 1 14-5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
+                  <path d="M20 12a8 8 0 0 1-14 5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
+                  <path d="M16 4v4h-4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/>
+                  <path d="M8 20v-4h4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/>
+                </svg>
+              </span>
+              Dernière assignation
+            </span>
+            <strong>{formatTimestamp(lastAssignment?.timestamp)}</strong>
+          </div>
+          <div className="detail-row">
+            <span className="detail-label">
+              <span className="detail-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <path d="M5 12l4 4 10-10" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/>
+                </svg>
+              </span>
+              Statut d'assignation
+            </span>
             <strong>{primaryDevice?.deploymentProfileAssignmentStatus ?? "-"}</strong>
           </div>
           <div className="detail-row">
-            <span>Commande</span>
+            <span className="detail-label">
+              <span className="detail-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <path d="M4 7h16l-1.5 10H5.5L4 7Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"/>
+                  <path d="M9 7l1-3h4l1 3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
+                </svg>
+              </span>
+              Commande
+            </span>
             <strong>{primaryDevice?.purchaseOrderIdentifier ?? "-"}</strong>
           </div>
           {batchMode && (
             <div className="detail-row">
-              <span>Sélection batch</span>
+              <span className="detail-label">
+                <span className="detail-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none">
+                    <rect x="4" y="5" width="14" height="10" rx="2" stroke="currentColor" strokeWidth="1.6"/>
+                    <rect x="6" y="9" width="14" height="10" rx="2" stroke="currentColor" strokeWidth="1.6"/>
+                  </svg>
+                </span>
+                Sélection batch
+              </span>
               <strong>{selectedDevices.length} device(s)</strong>
             </div>
           )}
@@ -713,12 +966,17 @@ export default function Dashboard({
             <div className="checklist">
               {preChecks.map((check) => (
                 <div className="check-item" key={check.label}>
-                  <div className="check-text">
-                    <span className="check-label">
-                      {check.label}
-                      <span className="info-dot" title={check.tip}>i</span>
+                  <div className="check-main">
+                    <span className={`check-icon ${check.ok ? "ok" : check.warn ? "warn" : "fail"}`}>
+                      {renderCheckIcon(check.key)}
                     </span>
-                    {check.detail && <span className="check-detail">{check.detail}</span>}
+                    <div className="check-text">
+                      <span className="check-title">
+                        {check.label}
+                        <span className="info-dot" title={check.tip}>i</span>
+                      </span>
+                      {check.detail && <span className="check-detail">{check.detail}</span>}
+                    </div>
                   </div>
                   <span className={`check-status ${check.ok ? "ok" : check.warn ? "warn" : "fail"}`}>
                     {check.ok ? "OK" : check.warn ? "À vérifier" : "Bloquant"}
@@ -805,12 +1063,23 @@ export default function Dashboard({
       <section className="log">
         <div className="section-title">Journal</div>
         <div className="log-panel">
-          {log.map((line, index) => (
-            <div className="log-line" key={`${line}-${index}`}>
-              <span>Log</span>
-              <strong>{line}</strong>
-            </div>
-          ))}
+          {log.map((line, index) => {
+            const isError = line.startsWith("Erreur");
+            const isOk =
+              line.includes("appliqué") ||
+              line.includes("sélectionné") ||
+              line.includes("Batch") ||
+              line.includes("Aucune action") ||
+              line.includes("Mode batch");
+            const badge = isError ? "error" : isOk ? "ok" : "info";
+            const label = isError ? "Erreur" : isOk ? "OK" : "Info";
+            return (
+              <div className="log-line" key={`${line}-${index}`}>
+                <span className={`log-badge ${badge}`}>{label}</span>
+                <div className="log-message">{line}</div>
+              </div>
+            );
+          })}
         </div>
       </section>
     </main>

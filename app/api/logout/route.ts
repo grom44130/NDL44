@@ -8,5 +8,5 @@ export async function POST(request: Request) {
   await clearTokenCache(session.sessionId ?? "");
   await clearAccessToken(session.sessionId ?? "");
   await session.destroy();
-  return NextResponse.redirect(new URL("/", request.url));
+  return NextResponse.redirect(new URL("/auth/logout", request.url));
 }

@@ -2,8 +2,8 @@ import "./globals.css";
 import type { ReactNode } from "react";
 
 export const metadata = {
-  title: "Autopilot Builder",
-  description: "Gestion des profils Autopilot White Glove"
+  title: "Assign Profil",
+  description: "Gestion premium des profils Autopilot White Glove"
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

@@ -88,13 +88,24 @@ body {
   width: 44px;
   height: 44px;
   border-radius: 16px;
-  background: var(--panel-strong);
-  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px solid rgba(148, 163, 184, 0.25);
   display: grid;
   place-items: center;
-  font-weight: 600;
-  font-size: 18px;
+  overflow: hidden;
   box-shadow: var(--shadow);
+}
+
+.brand-logo {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.auth-logo {
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 16px;
 }
 
 .brand-title {
@@ -251,12 +262,34 @@ button.primary:disabled {
   box-shadow: var(--shadow);
 }
 
+.metric-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.metric-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 23, 42, 0.06);
+  color: #475569;
+}
+
+.metric-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
 .metric-title {
   font-size: 13px;
   text-transform: uppercase;
   letter-spacing: 0.12em;
   color: var(--muted);
-  margin-bottom: 10px;
 }
 
 .metric-value {
@@ -301,6 +334,37 @@ button.primary:disabled {
 .device-title {
   font-weight: 600;
   font-size: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.profile-icon {
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #0a5cff;
+}
+
+.profile-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.device-icon {
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #64748b;
+}
+
+.device-icon svg {
+  width: 20px;
+  height: 20px;
 }
 
 .profile-meta,
@@ -394,10 +458,10 @@ select {
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  padding: 20px;
+  padding: 14px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   font-size: 13px;
   color: var(--muted);
   max-height: 240px;
@@ -407,8 +471,47 @@ select {
 
 .log-line {
   display: flex;
-  justify-content: space-between;
-  gap: 12px;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.6);
+  border: 1px solid rgba(148, 163, 184, 0.15);
+}
+
+.log-badge {
+  min-width: 58px;
+  text-align: center;
+  padding: 4px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: rgba(148, 163, 184, 0.2);
+  color: #64748b;
+}
+
+.log-message {
+  flex: 1;
+  font-weight: 600;
+  color: var(--text);
+  text-align: left;
+}
+
+.log-badge.ok {
+  background: rgba(22, 163, 74, 0.14);
+  color: #15803d;
+}
+
+.log-badge.error {
+  background: rgba(239, 68, 68, 0.16);
+  color: #b91c1c;
+}
+
+.log-badge.info {
+  background: rgba(59, 130, 246, 0.12);
+  color: #1d4ed8;
 }
 
 .log-line strong {
@@ -538,6 +641,26 @@ input:disabled {
   color: var(--muted);
 }
 
+.detail-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.detail-icon {
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #64748b;
+}
+
+.detail-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
 .detail-row strong {
   color: var(--text);
 }
@@ -553,9 +676,50 @@ input:disabled {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 16px;
   font-size: 13px;
   color: var(--muted);
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.6);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.check-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.check-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(148, 163, 184, 0.12);
+  color: #64748b;
+}
+
+.check-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.check-icon.ok {
+  background: rgba(22, 163, 74, 0.12);
+  color: #15803d;
+}
+
+.check-icon.warn {
+  background: rgba(245, 158, 11, 0.18);
+  color: #b45309;
+}
+
+.check-icon.fail {
+  background: rgba(239, 68, 68, 0.15);
+  color: #b91c1c;
 }
 
 .check-text {
@@ -564,10 +728,12 @@ input:disabled {
   gap: 2px;
 }
 
-.check-label {
+.check-title {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  font-weight: 600;
+  color: #0f172a;
 }
 
 .check-detail {
@@ -662,6 +828,22 @@ input:disabled {
   color: var(--muted);
   line-height: 1.6;
   margin-bottom: 20px;
+}
+
+.auth-spinner {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 3px solid rgba(148, 163, 184, 0.3);
+  border-top-color: #0a5cff;
+  margin: 0 auto;
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 @media (max-width: 900px) {

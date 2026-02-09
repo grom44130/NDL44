@@ -3,6 +3,7 @@ import { listAutopilotDevices, listAutopilotProfiles } from "@/lib/graph";
 import { getProfileGroupTagMap } from "@/lib/config";
 import { getSession } from "@/lib/session";
 import { canWrite, permissionLabel } from "@/lib/permissions";
+import { readHistory } from "@/lib/history";
 
 export default async function HomePage() {
   const session = await getSession();
@@ -12,6 +13,7 @@ export default async function HomePage() {
     return (
       <main className="shell">
         <div className="auth-card">
+          <img className="auth-logo" src="/brand/aurelia-badge.svg" alt="Assign Profil" />
           <h1>Connexion requise</h1>
           <p>
             Connectez-vous avec votre compte Entra ID pour charger les profils Autopilot et
@@ -34,10 +36,11 @@ export default async function HomePage() {
     ]);
   } catch (error) {
     const message = (error as Error).message ?? "";
-    if (message.includes("Session expirée")) {
+    if (message.includes("Session expirée") || message.includes("Not authenticated")) {
       return (
         <main className="shell">
           <div className="auth-card">
+            <img className="auth-logo" src="/brand/aurelia-badge.svg" alt="Assign Profil" />
             <h1>Session expirée</h1>
             <p>Reconnectez-vous pour relancer la session Graph.</p>
             <a href="/auth/login">
@@ -53,15 +56,22 @@ export default async function HomePage() {
   const profileGroupTagMap = getProfileGroupTagMap();
   const userUpn = session.account?.username ?? "";
   const userCanWrite = canWrite(userUpn);
+  let history = [];
+  try {
+    history = await readHistory();
+  } catch {
+    history = [];
+  }
 
   return (
     <Dashboard
-      userLabel={session.account?.name ?? session.account?.username ?? "Connecté"}
-      permissionLabel={permissionLabel(userUpn)}
+      userLabel={session.account?.name ?? userUpn ?? "Connecté"}
+      permissionLabel={userUpn || "Compte"}
       canWrite={userCanWrite}
       profiles={profiles}
       devices={devices}
       profileGroupTagMap={profileGroupTagMap}
+      history={history}
     />
   );
 }
